@@ -1,0 +1,10 @@
+{
+  "display_name": "등불지기 제작도감",
+  "author": "Lampkeeper",
+  "version": "1.2.1",
+  "loading_order": 50,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "description": "DreamLand 등불지기용 제작 자료 선택, 함수 도감, 대화별 기억"
+}
