@@ -1,7 +1,7 @@
 export const manifest = {
   "id": "lk-selector",
   "name": "등불지기 제작도감",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "Lampkeeper",
   "description": "제작 요청을 분석해 함수별 호환성을 판정하고 도감 자료를 등불지기에 첨부합니다."
 };
@@ -2662,8 +2662,9 @@ function registerCatalogPage(api, context) {
     return h;
   };
   function menu(parent, title, choices) {
-    const l = make('label', parent, title),
-      s = make('select', l);
+    const l = make('label', parent);
+    make('span', l, title, 'field-label');
+    const s = make('select', l);
     for (const [key, value] of Object.entries(choices)) s.add(new Option(value, key));
     return s;
   }
@@ -3686,17 +3687,52 @@ async function bootZip() {
     parent.append(el);
     return el;
   };
-  const dialog = add(document.body, 'dialog', 'lk-zip-desk');
+  // The Android shell checks #modals for its Back action after closing a picker.
+  const host = window.__dlPicker && document.getElementById('modals');
+  const dialog = add(host || document.body, 'dialog', 'lk-zip-desk');
   dialog.setAttribute('aria-label', '제작도감');
   const top = add(dialog, 'div', 'lk-zip-top');
   add(top, 'strong', '', '등불지기  /  제작도감');
   const close = add(top, 'button', 'btn ghost lk-zip-close', '닫기  ×');
-  close.onclick = () => dialog.close();
+  close.setAttribute('aria-label', '닫기');
+  const activeSheet = () => dialog.querySelector(':scope > .dl-pk:not(.out)');
+  function dismissPicker() {
+    const sheet = activeSheet();
+    if (!sheet) return false;
+    // Let the app clear its own open-picker state and run the closing animation.
+    sheet.click();
+    return true;
+  }
+  close.onclick = () => {
+    if (!dismissPicker()) dialog.close();
+  };
+  dialog.addEventListener('cancel', (e) => {
+    if (dismissPicker()) e.preventDefault();
+  });
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) dismissPicker();
+  });
+  // Picker.kt appends the sheet to body during document capture. That puts it
+  // behind the modal top layer, where even a higher z-index cannot receive taps.
+  // Keep the app's original node, listeners and Back handling. Scope the move
+  // to the select that triggered this event inside our open dialog.
+  function showAppPicker(e) {
+    if (!dialog.open || !e.defaultPrevented || !(e.target instanceof HTMLSelectElement)) return;
+    if (e.type === 'keydown' && !['Enter', ' '].includes(e.key)) return;
+    const sheet = document.querySelector('body > .dl-pk:not(.out)');
+    if (!sheet || !sheet.querySelector('.dl-pk-box[role=listbox]')) return;
+    dialog.append(sheet);
+    const box = sheet.querySelector('.dl-pk-box');
+    const selected = box.querySelector('[aria-selected=true]');
+    if (selected) box.scrollTop = selected.offsetTop - (box.clientHeight - selected.offsetHeight) / 2;
+  }
+  dialog.addEventListener('click', showAppPicker, true);
+  dialog.addEventListener('keydown', showAppPicker, true);
   dialog.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      dialog.close();
+      if (!dismissPicker()) dialog.close();
     }
   });
   const root = add(dialog, 'div', 'lk-zip-root');
@@ -3704,7 +3740,10 @@ async function bootZip() {
   function open() {
     if (!render) return;
     if (!root.firstElementChild) render(root);
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (host) host.append(dialog);
+      dialog.showModal();
+    }
   }
   const api = {
     store: {
@@ -3741,6 +3780,10 @@ async function bootZip() {
   .lk-zip-desk::backdrop{background:rgb(12 12 21 / .51)}
   .lk-zip-top{position:sticky;top:0;z-index:3;background:var(--surface,#fff);display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:10px 22px;border-bottom:1px solid #8884}
   .lk-zip-root .lkp{padding-top:16px}
+  .lk-zip-desk > .dl-pk .dl-pk-box{position:relative;overscroll-behavior:contain;max-height:72dvh}
+  .lk-zip-desk > .dl-pk .dl-pk-h{z-index:1}
+  .lk-zip-desk > .dl-pk.out{pointer-events:none}
+  .lk-zip-root .lkp-fields .field-label{display:block;font:inherit;color:inherit;margin:0}
   .lk-zip-toast{z-index:99999;position:fixed;bottom:12%;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;font-size:14px;line-height:1.5;padding:12px 18px;background:#201f25;color:#fff;border-radius:10px;pointer-events:none}
   .lk-zip-settings{padding:10px 4px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .lk-zip-settings span{font-size:13px}
